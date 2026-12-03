@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablero de campo – Seguimiento de cuotas</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --muted:#6b7385; --line:#e3e6ec;
+    --red:#d64545; --red-bg:#fde8e8; --amber:#c98a00; --amber-bg:#fff4d6;
+    --green:#1f8a4c; --green-bg:#e3f5ea; --violet:#6b3fc4; --violet-bg:#efe8fc;
+    --none:#9aa1ae; --none-bg:#f0f1f4; --accent:#2f5fd0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#1d2330;color:#fff;padding:16px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  header h1{font-size:19px;margin:0;font-weight:600}
+  header .sub{color:#b8bfcc;font-size:12.5px}
+  header .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button,.btn{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font:inherit;cursor:pointer}
+  header button,header .btn{background:#2c3446;color:#fff;border-color:#3b4459}
+  button:hover,.btn:hover{filter:brightness(1.1)}
+  main{max-width:1280px;margin:0 auto;padding:20px 24px 40px}
+  .msg{padding:12px 16px;border-radius:8px;margin-bottom:16px;display:none}
+  .msg.err{display:block;background:var(--red-bg);color:#7a1d1d;border:1px solid #f3c2c2}
+  .msg.info{display:block;background:#e8f0fe;color:#1d3a7a;border:1px solid #c6d6fa}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .kpi .lbl{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .kpi .val{font-size:28px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .val small{font-size:15px;color:var(--muted);font-weight:500}
+  section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:18px}
+  section h2{font-size:16px;margin:0 0 4px}
+  section .desc{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-bottom:10px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+  th{font-size:12px;color:var(--muted);font-weight:600;background:#fafbfc}
+  td.l,th.l{text-align:left}
+  .cell{border-radius:6px;padding:6px 4px;line-height:1.15}
+  .cell b{font-size:15px}
+  .cell .q{font-size:11px;opacity:.8}
+  .cell .f{font-size:11px;font-weight:600}
+  .s-none{background:var(--none-bg);color:#555}
+  .s-red{background:var(--red-bg);color:var(--red)}
+  .s-amber{background:var(--amber-bg);color:#8a5d00}
+  .s-green{background:var(--green-bg);color:var(--green)}
+  .s-violet{background:var(--violet-bg);color:var(--violet)}
+  .zb{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle;border:1px solid rgba(0,0,0,.15)}
+  .tot td{font-weight:650;background:#fafbfc}
+  .toggle{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+  .toggle button{border:0;border-radius:0;padding:5px 11px;font-size:12.5px}
+  .toggle button.on{background:var(--ink);color:#fff}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}
+  .enc{border:1px solid var(--line);border-radius:9px;padding:12px 14px}
+  .enc h3{margin:0 0 2px;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}
+  .enc h3 .pct{font-size:13px;font-weight:600}
+  .enc .loc{color:var(--muted);font-size:12px;margin:2px 0 6px}
+  .bar{height:12px;background:#eceef2;border-radius:6px;overflow:hidden;position:relative;margin:4px 0 2px}
+  .bar>div{height:100%;border-radius:6px}
+  .bar .over{position:absolute;right:0;top:0;height:100%;background:repeating-linear-gradient(45deg,var(--violet),var(--violet) 3px,#a98be6 3px,#a98be6 6px)}
+  .zrow{margin-top:8px}
+  .zrow .top{display:flex;justify-content:space-between;font-size:12.5px}
+  .mini{margin-top:6px;font-size:12px}
+  .mini td,.mini th{padding:3px 4px}
+  .mini .cell{padding:2px 3px}
+  .mini .cell b{font-size:12.5px}
+  .warn{color:var(--red);font-size:12px;margin-top:6px}
+  .prio{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:800px){.prio{grid-template-columns:1fr}}
+  .prio ol{margin:0;padding-left:20px}
+  .prio li{margin:4px 0}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;margin-left:4px}
+  .daily{overflow-x:auto}
+  .daily td.n0{color:#c3c7d0}
+  .hbar{display:flex;align-items:center;gap:6px}
+  .hbar div{height:10px;background:var(--accent);border-radius:3px}
+  details summary{cursor:pointer;color:var(--accent);font-size:12.5px;margin-top:6px}
+  .scroll{overflow-x:auto}
+  footer{color:var(--muted);font-size:12px;text-align:center;margin-top:10px}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Tablero de campo · Seguimiento de cuotas</h1>
+    <div class="sub" id="status">Cargando datos…</div>
+  </div>
+  <div class="actions">
+    <label style="font-size:12.5px;color:#b8bfcc"><input type="checkbox" id="auto" checked style="display:inline"> Auto-actualizar (5 min)</label>
+    <button id="reload">↻ Actualizar</button>
+    <label class="btn" for="csv">Cargar CSV…</label><input type="file" id="csv" accept=".csv,text/csv">
+  </div>
+</header>
+
+<main>
+  <div class="msg" id="msg"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>Cuotas por zona × sexo × edad</h2>
+    <p class="desc">Encuestas realizadas contra la cuota de cada celda. Así se ve dónde faltan respuestas y dónde ya está saturado.</p>
+    <div class="toggle" id="viewToggle">
+      <button data-v="done" class="on">Realizadas / cuota</button>
+      <button data-v="left">Faltantes</button>
+      <button data-v="pct">% de avance</button>
+    </div>
+    <div class="legend">
+      <span><i class="s-none" style="border:1px solid #ddd"></i>Sin datos</span>
+      <span><i style="background:var(--red)"></i>&lt; 50%</span>
+      <span><i style="background:var(--amber)"></i>50–89%</span>
+      <span><i style="background:var(--green)"></i>90–100%</span>
+      <span><i style="background:var(--violet)"></i>Saturado (&gt; 100%)</span>
+    </div>
+    <div class="scroll" id="quotaTable"></div>
+  </section>
+
+  <section>
+    <h2>Dónde priorizar</h2>
+    <p class="desc">Celdas ordenadas por cantidad de encuestas que faltan, y celdas que ya superaron la cuota.</p>
+    <div class="prio">
+      <div><h3 style="font-size:14px;margin:0 0 6px">Más faltantes</h3><ol id="prioMissing"></ol></div>
+      <div><h3 style="font-size:14px;margin:0 0 6px">Saturadas o completas</h3><ol id="prioFull"></ol></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Avance por encuestador/a</h2>
+    <p class="desc">Avance contra su cuota asignada en cada zona. En el detalle, la distribución por sexo y edad comparada con una cuota sugerida (su parte proporcional de la cuota de la zona).</p>
+    <div class="grid2" id="encCards"></div>
+  </section>
+
+  <section>
+    <h2>Carga diaria</h2>
+    <p class="desc">Encuestas cargadas por día y por encuestador/a.</p>
+    <div class="daily" id="daily"></div>
+  </section>
+
+  <footer>Fuente: respuestas del formulario «Ficha de seguimiento de trabajo de campo» (Google Sheets).</footer>
+</main>
+
+<script>
+/* ===================== CONFIGURACIÓN ===================== */
+const SHEET_ID = '114VtR58XZV4NXlv8YlQPcr0bv4q9kmEK5sZDANAYEVc';
+const SHEET_GID = '1979833126';
+const AUTO_REFRESH_MIN = 5;
+
+const ZONES = [1,2,3,4];
+const ZONE_INFO = {1:{name:'Zona 1',color:'#e04848',label:'roja'},2:{name:'Zona 2',color:'#f08c2e',label:'naranja'},3:{name:'Zona 3',color:'#ecd9a8',label:'cremita'},4:{name:'Zona 4',color:'#3fa35b',label:'verde'}};
+// Celdas: sexo (M/V) × edad (0: 18-29, 1: 30-59, 2: 60+)
+const CELLS = [
+  {k:'M0',sex:'M',age:0,label:'Mujeres 18–29'},
+  {k:'M1',sex:'M',age:1,label:'Mujeres 30–59'},
+  {k:'M2',sex:'M',age:2,label:'Mujeres 60+'},
+  {k:'V0',sex:'V',age:0,label:'Varones 18–29'},
+  {k:'V1',sex:'V',age:1,label:'Varones 30–59'},
+  {k:'V2',sex:'V',age:2,label:'Varones 60+'},
+];
+const QUOTAS = {
+  1:{M0:8, M1:12,M2:6, V0:8, V1:12,V2:5},
+  2:{M0:19,M1:34,M2:22,V0:18,V1:32,V2:16},
+  3:{M0:11,M1:25,M2:18,V0:11,V1:23,V2:13},
+  4:{M0:14,M1:27,M2:21,V0:11,V1:24,V2:14},
+};
+// Asignaciones (cuota por zona y puntos de encuesta)
+const ENCUESTADORES = [
+  {name:'Bonsi, Alexadra',   asg:{4:{q:50,locs:['Santiago del Estero (25)','Saenz Peña (25)']}}},
+  {name:'Galante, Caterina', asg:{2:{q:20,locs:['División los Andes y Provincias Unidas (20)']},4:{q:30,locs:['Alem - Echagüe - Perón (30)']}}},
+  {name:'Godoy, Tamara',     asg:{3:{q:50,locs:['Paracao (50)']}}},
+  {name:'Remiro, Lucas',     asg:{2:{q:50,locs:['Iglesia San Agustín (25)','Ejército y Alvarado (25)']}}},
+  {name:'Saluso, Mariano',   asg:{1:{q:50,locs:['San Luis y Moreno (25)','La Floresta (25)']}}},
+  {name:'Toobe, Angelina',   asg:{3:{q:50,locs:['Churruarín y 3 de Febrero (25)','Alte. Brown y 3 de Febrero (25)']}}},
+  {name:'Vega, Catriel',     asg:{2:{q:50,locs:['Brigadier López y Selva de Montiel (25)','Ejército y Alvarado (25)']}}},
+  {name:'Vega, Guadalupe',   asg:{2:{q:20,locs:['Almafuerte y Zani (20)']},4:{q:30,locs:['Facultad - Misiones - La Paz (30)']}}},
+];
+/* ========================================================= */
+
+const $ = s => document.querySelector(s);
+const norm = s => String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const zoneTotal = z => Object.values(QUOTAS[z]).reduce((a,b)=>a+b,0);
+const GRAND = ZONES.reduce((a,z)=>a+zoneTotal(z),0);
+let VIEW = 'done';
+let DATA = null;
+
+function status(pct, done){
+  if(!done) return 's-none';
+  if(pct>1) return 's-violet';
+  if(pct>=0.9) return 's-green';
+  if(pct>=0.5) return 's-amber';
+  return 's-red';
+}
+const fmtPct = p => (p*100).toFixed(0)+'%';
+
+/* ---------- Parseo de valores del formulario ---------- */
+function parseEnc(v){
+  const n = norm(v); if(!n) return null;
+  const exact = ENCUESTADORES.find(e=>norm(e.name)===n); if(exact) return exact.name;
+  const tokens = n.replace(/,/g,' ').split(' ').filter(Boolean);
+  const m = ENCUESTADORES.find(e=>{const t=norm(e.name).replace(/,/g,' ').split(' ').filter(Boolean);return t.every(x=>tokens.includes(x));});
+  return m ? m.name : String(v).trim();
+}
+function parseZone(v){ const m=String(v??'').match(/[1-4]/); return m?+m[0]:null; }
+function parseSex(v){ const n=norm(v); if(n.startsWith('m')) return 'M'; if(n.startsWith('v')||n.startsWith('h')) return 'V'; return null; }
+function parseAge(v){ const n=norm(v); if(n.includes('18')) return 0; if(n.includes('30')||n.includes('59')) return 1; if(n.includes('60')||n.includes('mas')) return 2; return null; }
+function parseNum(v){ if(typeof v==='number') return v; const m=String(v??'').replace(',','.').match(/-?\d+(\.\d+)?/); return m?Math.round(+m[0]):0; }
+function parseDate(v){
+  if(v instanceof Date) return v;
+  if(v==null||v==='') return null;
+  const s=String(v);
+  let m=s.match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?\)$/);
+  if(m) return new Date(+m[1],+m[2],+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/); // dd/mm/aaaa
+  if(m) return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  const d=new Date(s); return isNaN(d)?null:d;
+}
+
+/* ---------- Detección de columnas ---------- */
+function detectCols(labels){
+  const L = labels.map(norm);
+  const find = (...keys)=>L.findIndex(l=>keys.some(k=>l.includes(k)));
+  let c = {
+    ts:   find('marca temporal','timestamp','fecha'),
+    enc:  find('encuestador'),
+    zona: find('zona'),
+    sexo: find('sexo'),
+    edad: find('edad'),
+    cant: find('cantidad','encuestas realizadas'),
+  };
+  // Si no hay encabezados reconocibles, usar el orden del formulario
+  if(c.enc<0||c.zona<0||c.sexo<0||c.edad<0||c.cant<0) c={ts:0,enc:1,zona:2,sexo:3,edad:4,cant:5};
+  return c;
+}
+
+function buildRecords(labels, rows){
+  const c = detectCols(labels);
+  const recs=[], bad=[];
+  rows.forEach((r,i)=>{
+    if(!r || r.every(x=>x==null||x==='')) return;
+    const rec = {
+      ts: c.ts>=0?parseDate(r[c.ts]):null,
+      enc: parseEnc(r[c.enc]),
+      zona: parseZone(r[c.zona]),
+      sex: parseSex(r[c.sexo]),
+      age: parseAge(r[c.edad]),
+      n: parseNum(r[c.cant]),
+    };
+    if(!rec.enc||!rec.zona||!rec.sex||rec.age==null){ bad.push({row:i+2,raw:r}); return; }
+    rec.cell = rec.sex+rec.age;
+    recs.push(rec);
+  });
+  return {recs,bad};
+}
+
+/* ---------- Carga desde Google Sheets (JSONP, funciona abriendo el archivo local) ---------- */
+function loadSheet(){
+  $('#status').textContent='Cargando datos…';
+  const cb='gvcb_'+Date.now();
+  const s=document.createElement('script');
+  let done=false;
+  const timer=setTimeout(()=>{ if(!done) fail(); },15000);
+  function fail(){
+    done=true; clearTimeout(timer); delete window[cb]; s.remove();
+    showMsg('err',`No se pudo leer la planilla. Verificá que esté compartida como <b>"Cualquier persona con el enlace – Lector"</b> (Compartir → Acceso general) y volvé a actualizar. Como alternativa, descargá la hoja como CSV (Archivo → Descargar → .csv) y usá <b>Cargar CSV…</b>.`);
+    $('#status').textContent='Error al cargar';
+  }
+  window[cb]=resp=>{
+    if(done) return; done=true; clearTimeout(timer); delete window[cb]; s.remove();
+    if(!resp||resp.status==='error'){ fail(); return; }
+    const t=resp.table;
+    const labels=t.cols.map(col=>col.label||'');
+    const rows=t.rows.map(r=>(r.c||[]).map(x=>x==null?null:(x.v!=null?x.v:x.f)));
+    // Si la primera fila trae los encabezados (labels vacíos), usarla
+    let lab=labels, body=rows;
+    if(labels.every(l=>!l) && rows.length){ lab=rows[0].map(x=>String(x??'')); body=rows.slice(1); }
+    ingest(lab, body, 'Google Sheets');
+  };
+  s.onerror=fail;
+  s.src=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?gid=${SHEET_GID}&headers=1&tqx=out:json;responseHandler:${cb}&_=${Date.now()}`;
+  document.body.appendChild(s);
+}
+
+/* ---------- Carga desde CSV local ---------- */
+function parseCSV(text){
+  const out=[]; let row=[], f='', q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){f+='"';i++;} else q=false; } else f+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','||ch===';'){ row.push(f); f=''; }
+    else if(ch==='\n'){ row.push(f); out.push(row); row=[]; f=''; }
+    else if(ch!=='\r') f+=ch;
+  }
+  if(f!==''||row.length){ row.push(f); out.push(row); }
+  return out;
+}
+$('#csv').addEventListener('change',e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ const rows=parseCSV(rd.result.replace(/^﻿/,'')); ingest(rows[0]||[], rows.slice(1), 'CSV: '+file.name); };
+  rd.readAsText(file,'utf-8');
+  e.target.value='';
+});
+
+function showMsg(type,html){ const m=$('#msg'); m.className='msg '+type; m.innerHTML=html; }
+function clearMsg(){ $('#msg').className='msg'; }
+
+function ingest(labels, rows, source){
+  const {recs,bad}=buildRecords(labels, rows);
+  DATA={recs,bad,source,loaded:new Date()};
+  clearMsg();
+  if(bad.length) showMsg('info',`${bad.length} respuesta(s) no se pudieron interpretar (filas ${bad.slice(0,10).map(b=>b.row).join(', ')}${bad.length>10?'…':''}) y no se contabilizan.`);
+  render();
+}
+
+/* ---------- Agregaciones ---------- */
+function aggregate(recs){
+  const zc={}; ZONES.forEach(z=>{zc[z]={}; CELLS.forEach(c=>zc[z][c.k]=0);});
+  const enc={}; // enc -> zona -> cell -> n
+  const other={}; // zonas fuera de asignación
+  recs.forEach(r=>{
+    if(zc[r.zona]) zc[r.zona][r.cell]+=r.n;
+    enc[r.enc]??={}; enc[r.enc][r.zona]??={}; enc[r.enc][r.zona][r.cell]=(enc[r.enc][r.zona][r.cell]||0)+r.n;
+  });
+  return {zc,enc};
+}
+
+/* ---------- Render ---------- */
+function cellHTML(done,quota,view){
+  const p=quota?done/quota:0, cls=status(p,done), left=quota-done;
+  let main;
+  if(view==='left') main = left>0?`<b>${left}</b><div class="q">faltan</div>`:(left===0?`<b>✓</b><div class="q">completa</div>`:`<b>+${-left}</b><div class="q">excedente</div>`);
+  else if(view==='pct') main=`<b>${fmtPct(p)}</b><div class="q">${done}/${quota}</div>`;
+  else main=`<b>${done}</b><span class="q"> / ${quota}</span>`+(left<0?`<div class="f">+${-left}</div>`:'');
+  return `<div class="cell ${cls}">${main}</div>`;
+}
+
+function render(){
+  if(!DATA) return;
+  const {recs}=DATA;
+  const {zc,enc}=aggregate(recs);
+  const total=recs.reduce((a,r)=>a+r.n,0);
+  // Avance "útil": cuenta hasta la cuota de cada celda (lo excedente no suma)
+  let useful=0, over=0, fullCells=0;
+  ZONES.forEach(z=>CELLS.forEach(c=>{const d=zc[z][c.k],q=QUOTAS[z][c.k]; useful+=Math.min(d,q); over+=Math.max(0,d-q); if(d>=q) fullCells++;}));
+  const lastTs=recs.map(r=>r.ts).filter(Boolean).sort((a,b)=>b-a)[0];
+  const days=new Set(recs.filter(r=>r.ts).map(r=>r.ts.toLocaleDateString('es-AR')));
+
+  $('#status').textContent=`Fuente: ${DATA.source} · ${recs.length} cargas · actualizado ${DATA.loaded.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`+(lastTs?` · última carga ${lastTs.toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'');
+
+  $('#kpis').innerHTML=[
+    ['Encuestas realizadas',`${total} <small>/ ${GRAND}</small>`],
+    ['Avance de cuota (útil)',`${fmtPct(useful/GRAND)} <small>${useful} válidas</small>`],
+    ['Faltan para completar',`${GRAND-useful}`],
+    ['Excedente (sobre cuota)',`${over}`],
+    ['Celdas completas',`${fullCells} <small>/ ${ZONES.length*CELLS.length}</small>`],
+    ['Días de campo',`${days.size}`],
+  ].map(([l,v])=>`<div class="kpi"><div class="lbl">${l}</div><div class="val">${v}</div></div>`).join('');
+
+  // Tabla de cuotas
+  let h=`<table><thead><tr><th class="l">Zona</th>${CELLS.map(c=>`<th>${c.label}</th>`).join('')}<th>Total zona</th></tr></thead><tbody>`;
+  ZONES.forEach(z=>{
+    const d=CELLS.reduce((a,c)=>a+zc[z][c.k],0);
+    h+=`<tr><td class="l"><span class="zb" style="background:${ZONE_INFO[z].color}"></span>${ZONE_INFO[z].name} <span style="color:var(--muted);font-size:12px">(${ZONE_INFO[z].label})</span></td>`+
+      CELLS.map(c=>`<td>${cellHTML(zc[z][c.k],QUOTAS[z][c.k],VIEW)}</td>`).join('')+
+      `<td>${cellHTML(d,zoneTotal(z),VIEW)}</td></tr>`;
+  });
+  const colTot=CELLS.map(c=>({d:ZONES.reduce((a,z)=>a+zc[z][c.k],0),q:ZONES.reduce((a,z)=>a+QUOTAS[z][c.k],0)}));
+  h+=`<tr class="tot"><td class="l">Total</td>${colTot.map(t=>`<td>${cellHTML(t.d,t.q,VIEW)}</td>`).join('')}<td>${cellHTML(total,GRAND,VIEW)}</td></tr>`;
+  // Subtotales sexo / edad
+  const sexTot=s=>{let d=0,q=0;ZONES.forEach(z=>CELLS.filter(c=>c.sex===s).forEach(c=>{d+=zc[z][c.k];q+=QUOTAS[z][c.k];}));return {d,q};};
+  const ageTot=a=>{let d=0,q=0;ZONES.forEach(z=>CELLS.filter(c=>c.age===a).forEach(c=>{d+=zc[z][c.k];q+=QUOTAS[z][c.k];}));return {d,q};};
+  h+=`</tbody></table>`;
+  const sm=sexTot('M'),sv=sexTot('V'),a0=ageTot(0),a1=ageTot(1),a2=ageTot(2);
+  h+=`<table style="margin-top:12px;max-width:760px"><thead><tr><th class="l">Subtotales</th><th>Mujeres</th><th>Varones</th><th>18–29</th><th>30–59</th><th>60+</th></tr></thead><tbody><tr><td class="l">Total</td>${[sm,sv,a0,a1,a2].map(t=>`<td>${cellHTML(t.d,t.q,VIEW)}</td>`).join('')}</tr></tbody></table>`;
+  $('#quotaTable').innerHTML=h;
+
+  // Prioridades
+  const all=[];
+  ZONES.forEach(z=>CELLS.forEach(c=>{const d=zc[z][c.k],q=QUOTAS[z][c.k];all.push({z,c,d,q,left:q-d});}));
+  const who=z=>ENCUESTADORES.filter(e=>e.asg[z]).map(e=>e.name.split(',')[0]+(e.name.startsWith('Vega')?' '+e.name.split(', ')[1][0]+'.':'')).join(', ');
+  const miss=all.filter(x=>x.left>0).sort((a,b)=>b.left-a.left||a.d/a.q-b.d/b.q);
+  $('#prioMissing').innerHTML=miss.slice(0,10).map(x=>`<li><span class="zb" style="background:${ZONE_INFO[x.z].color}"></span><b>${ZONE_INFO[x.z].name}</b> · ${x.c.label}: faltan <b>${x.left}</b> <span class="tag ${status(x.d/x.q,x.d)}">${x.d}/${x.q}</span><div style="color:var(--muted);font-size:11.5px">Encuestadores en la zona: ${who(x.z)}</div></li>`).join('')||'<li>No faltan encuestas 🎉</li>';
+  const full=all.filter(x=>x.left<=0).sort((a,b)=>a.left-b.left);
+  $('#prioFull').innerHTML=full.map(x=>`<li><span class="zb" style="background:${ZONE_INFO[x.z].color}"></span><b>${ZONE_INFO[x.z].name}</b> · ${x.c.label}: ${x.left<0?`<b style="color:var(--violet)">+${-x.left} sobre la cuota</b>`:'completa'} <span class="tag ${status(x.d/x.q,x.d)}">${x.d}/${x.q}</span> <span style="color:var(--muted);font-size:11.5px">— dejar de encuestar este perfil</span></li>`).join('')||'<li style="color:var(--muted)">Todavía ninguna celda está completa.</li>';
+
+  // Encuestadores
+  const known=new Set(ENCUESTADORES.map(e=>e.name));
+  const cards=ENCUESTADORES.map(e=>{
+    const mine=enc[e.name]||{};
+    const qTot=Object.values(e.asg).reduce((a,x)=>a+x.q,0);
+    const dAsg=Object.keys(e.asg).reduce((a,z)=>a+Object.values(mine[z]||{}).reduce((s,v)=>s+v,0),0);
+    const p=dAsg/qTot;
+    let html=`<div class="enc"><h3><span>${e.name}</span><span class="pct tag ${status(p,dAsg)}">${dAsg}/${qTot} · ${fmtPct(p)}</span></h3>`;
+    Object.entries(e.asg).forEach(([z,a])=>{
+      z=+z; const cells=mine[z]||{}; const d=Object.values(cells).reduce((s,v)=>s+v,0); const pz=d/a.q;
+      const col={['s-none']:'#c3c7d0',['s-red']:'var(--red)',['s-amber']:'var(--amber)',['s-green']:'var(--green)',['s-violet']:'var(--violet)'}[status(pz,d)];
+      html+=`<div class="zrow"><div class="top"><span><span class="zb" style="background:${ZONE_INFO[z].color}"></span><b>${ZONE_INFO[z].name}</b></span><span>${d} / ${a.q} ${d>a.q?`<b style="color:var(--violet)">(+${d-a.q})</b>`:`<span style="color:var(--muted)">· faltan ${a.q-d}</span>`}</span></div>
+        <div class="bar"><div style="width:${Math.min(100,pz*100)}%;background:${col}"></div>${pz>1?`<div class="over" style="width:${Math.min(40,(1-1/pz)*100)}%"></div>`:''}</div>
+        <div class="loc">${a.locs.join(' · ')}</div>
+        <details><summary>Detalle por sexo y edad</summary>
+        <table class="mini"><thead><tr><th></th><th>18–29</th><th>30–59</th><th>60+</th></tr></thead><tbody>
+        ${['M','V'].map(s=>`<tr><td class="l">${s==='M'?'Mujeres':'Varones'}</td>${[0,1,2].map(ag=>{const k=s+ag;const sug=Math.round(QUOTAS[z][k]*a.q/zoneTotal(z));return `<td>${cellHTML(cells[k]||0,sug,'done')}</td>`;}).join('')}</tr>`).join('')}
+        </tbody></table><div style="color:var(--muted);font-size:11px">Cuota sugerida = parte proporcional (${a.q}/${zoneTotal(z)}) de la cuota de la zona.</div></details></div>`;
+    });
+    const outside=Object.keys(mine).map(Number).filter(z=>!e.asg[z]);
+    if(outside.length) html+=`<div class="warn">⚠ Cargó encuestas en zona(s) no asignada(s): ${outside.map(z=>`${ZONE_INFO[z]?.name||z} (${Object.values(mine[z]).reduce((s,v)=>s+v,0)})`).join(', ')}</div>`;
+    return html+'</div>';
+  });
+  Object.keys(enc).filter(n=>!known.has(n)).forEach(n=>{
+    const t=Object.values(enc[n]).reduce((a,zz)=>a+Object.values(zz).reduce((s,v)=>s+v,0),0);
+    cards.push(`<div class="enc"><h3><span>${n}</span><span class="pct tag s-none">${t}</span></h3><div class="warn">⚠ Nombre no reconocido en la lista de encuestadores.</div></div>`);
+  });
+  $('#encCards').innerHTML=cards.join('');
+
+  // Carga diaria
+  const dayKey=d=>d.toISOString().slice(0,10);
+  const byDay={}; const names=[...new Set([...ENCUESTADORES.map(e=>e.name),...Object.keys(enc)])];
+  recs.forEach(r=>{ const k=r.ts?dayKey(new Date(r.ts.getTime()-r.ts.getTimezoneOffset()*60000)):'sin fecha'; byDay[k]??={}; byDay[k][r.enc]=(byDay[k][r.enc]||0)+r.n; });
+  const dk=Object.keys(byDay).sort();
+  if(!dk.length){ $('#daily').innerHTML='<p style="color:var(--muted)">Todavía no hay cargas.</p>'; return; }
+  const maxDay=Math.max(...dk.map(k=>Object.values(byDay[k]).reduce((a,b)=>a+b,0)));
+  const fmtDay=k=>k==='sin fecha'?k:new Date(k+'T12:00').toLocaleDateString('es-AR',{weekday:'short',day:'2-digit',month:'2-digit'});
+  let dh=`<table><thead><tr><th class="l">Encuestador/a</th>${dk.map(k=>`<th>${fmtDay(k)}</th>`).join('')}<th>Total</th></tr></thead><tbody>`;
+  names.forEach(n=>{ let t=0; dh+=`<tr><td class="l">${n}</td>${dk.map(k=>{const v=byDay[k][n]||0;t+=v;return `<td class="${v?'':'n0'}">${v||'·'}</td>`;}).join('')}<td><b>${t}</b></td></tr>`; });
+  dh+=`<tr class="tot"><td class="l">Total del día</td>${dk.map(k=>`<td>${Object.values(byDay[k]).reduce((a,b)=>a+b,0)}</td>`).join('')}<td>${total}</td></tr>`;
+  dh+=`<tr><td class="l" style="color:var(--muted)">Acumulado</td>${(()=>{let acc=0;return dk.map(k=>{acc+=Object.values(byDay[k]).reduce((a,b)=>a+b,0);return `<td style="color:var(--muted)">${acc} <span style="font-size:11px">(${fmtPct(acc/GRAND)})</span></td>`;}).join('');})()}<td></td></tr>`;
+  dh+='</tbody></table>';
+  $('#daily').innerHTML=dh;
+}
+
+$('#viewToggle').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  VIEW=b.dataset.v; document.querySelectorAll('#viewToggle button').forEach(x=>x.classList.toggle('on',x===b)); render();
+});
+$('#reload').addEventListener('click',loadSheet);
+let timer=null;
+function setAuto(){ clearInterval(timer); if($('#auto').checked) timer=setInterval(loadSheet,AUTO_REFRESH_MIN*60000); }
+$('#auto').addEventListener('change',setAuto);
+
+loadSheet(); setAuto();
+</script>
+</body>
+</html>
